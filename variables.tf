@@ -17,9 +17,13 @@ variable "project_name" {
 }
 
 variable "allowed_ssh_cidr" {
-  description = "CIDR block allowed to SSH into the instance. Defaults to open access for learning purposes only — restrict this to your own IP (e.g. 203.0.113.5/32) for anything beyond a throwaway demo."
+  description = "CIDR block allowed to SSH into the instance, e.g. your own IP as 203.0.113.5/32 (find it with: curl ifconfig.me). There is deliberately no default, so SSH is never open to the internet by accident."
   type        = string
-  default     = "0.0.0.0/0"
+
+  validation {
+    condition     = can(cidrhost(var.allowed_ssh_cidr, 0))
+    error_message = "allowed_ssh_cidr must be a valid CIDR block, for example 203.0.113.5/32."
+  }
 }
 
 variable "ubuntu_ami_name_filter" {

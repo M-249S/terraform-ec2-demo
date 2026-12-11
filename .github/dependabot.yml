@@ -1,0 +1,14 @@
+# Keeps the commit-SHA-pinned GitHub Actions and the Terraform provider lock
+# file current. Dependabot opens one pull request per update, so every change
+# goes through CI and review before it is merged.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+
+  - package-ecosystem: "terraform"
+    directory: "/"
+    schedule:
+      interval: "weekly"

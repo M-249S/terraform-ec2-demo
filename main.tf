@@ -44,13 +44,15 @@ data "aws_ami" "ubuntu" {
   }
 }
 
-# Both ingress rules below deliberately allow 0.0.0.0/0:
-#   - HTTP (80): this is a public web server by design — that's correct,
-#     not a misconfiguration.
-#   - SSH (22): defaults open for zero-friction first-time use in a demo
-#     repo. Restrict it via `allowed_ssh_cidr` in terraform.tfvars for
-#     anything beyond a throwaway exercise (see README "Security notes").
-#trivy:ignore:AVD-AWS-0107
+# Suppressed finding AVD-AWS-0107 (ingress open to 0.0.0.0/0), HTTP rule only:
+#   - Reason: HTTP (80) is a public web server by design, so this one rule
+#     is intended, not a misconfiguration.
+#   - SSH (22) is NOT covered by this reason: it has no default and must be
+#     set through `allowed_ssh_cidr` (see variables.tf).
+#   - Review by 2027-06-30, or when a load balancer with TLS replaces the
+#     open HTTP rule. After the expiry date Trivy reports the finding again
+#     and CI fails until the suppression is renewed or removed.
+#trivy:ignore:AVD-AWS-0107:exp:2027-06-30
 resource "aws_security_group" "web_sg" {
   name        = "${var.project_name}-sg"
   description = "Allow SSH and HTTP access"
@@ -76,7 +78,9 @@ resource "aws_security_group" "web_sg" {
   # docker.io` and to pull the app image from GHCR via user_data. Narrowing
   # this would require a curated allowlist of package-mirror and registry
   # IPs, which is impractical and fragile for a demo.
-  #trivy:ignore:AVD-AWS-0104
+  # Suppressed finding AVD-AWS-0104. Review by 2027-06-30; after that date
+  # Trivy reports it again until the suppression is renewed or removed.
+  #trivy:ignore:AVD-AWS-0104:exp:2027-06-30
   egress {
     from_port   = 0
     to_port     = 0
