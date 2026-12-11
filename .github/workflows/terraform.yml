@@ -24,8 +24,11 @@ jobs:
 
       # No AWS credentials needed here: -backend=false skips remote state,
       # and validate only checks syntax/types, never talks to AWS.
-      - name: Init (no backend, no credentials needed)
-        run: terraform init -backend=false
+      # -lockfile=readonly makes init fail instead of changing
+      # .terraform.lock.hcl, so a provider version can only change through
+      # a reviewed commit that updates the lock file.
+      - name: Init (no backend, no credentials needed, lock file read-only)
+        run: terraform init -backend=false -lockfile=readonly
 
       - name: Validate
         run: terraform validate

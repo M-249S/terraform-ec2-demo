@@ -50,12 +50,14 @@ terraform validate
 terraform plan
 ```
 
-To customize instead of using the defaults:
+`allowed_ssh_cidr` has no default, so SSH is never open by accident. Create
+your `terraform.tfvars` first (otherwise Terraform stops and asks for it):
 
 ```bash
 cp terraform.tfvars.example terraform.tfvars
-# edit terraform.tfvars — e.g. change project_name, restrict
-# allowed_ssh_cidr to your own IP, or point docker_image at a different tag
+# edit terraform.tfvars — set allowed_ssh_cidr to your own IP in /32 form
+# (required), and optionally change project_name or point docker_image at
+# a different tag
 terraform plan
 ```
 
@@ -136,10 +138,16 @@ fewer AWS resource to manage, and the currently recommended approach.
 1. **Format & Validate** — `terraform fmt -check` and `terraform validate`.
    Deliberately uses `terraform init -backend=false`, so this stage needs
    **no AWS credentials at all** — it never talks to AWS or the state
-   bucket.
+   bucket. It also uses `-lockfile=readonly`, so `init` fails instead of
+   changing `.terraform.lock.hcl`: a provider version can only change
+   through a reviewed commit.
 2. **IaC Security Scan (Trivy)** — scans the `.tf` files themselves for
    misconfigurations before anything is ever provisioned. Every action in
    the workflow is pinned to a full commit SHA (see Security notes).
+
+`.github/dependabot.yml` opens a weekly pull request for GitHub Actions
+and Terraform provider updates, so pinned SHAs and the lock file are kept
+current through CI and review instead of by hand.
 
 ## Security notes
 
@@ -155,16 +163,20 @@ fewer AWS resource to manage, and the currently recommended approach.
   code (GHSA-69fq-xp46-6x23), and v0.35.0 was the release that stayed
   safe. Tags and branches can be moved, a commit SHA cannot. The other
   actions (`checkout`, `setup-terraform`) are pinned the same way.
-- `allowed_ssh_cidr` defaults to `0.0.0.0/0` (open to the internet) for
-  frictionless first-time use. For anything beyond a disposable demo,
-  override it in `terraform.tfvars` with your own IP (`curl ifconfig.me`)
-  in `/32` form. The scanner finding for open ingress
-  (`#trivy:ignore:AVD-AWS-0107`) is suppressed in `main.tf`, so a clean
-  Trivy scan does not mean the security group is locked down.
+- **SSH has no default.** `allowed_ssh_cidr` is a required variable, and
+  Terraform rejects a value that is not a valid CIDR. Set it to your own IP
+  in `/32` form (`curl ifconfig.me`). Setting it to `0.0.0.0/0` is still
+  possible, but it is now an explicit choice.
+- The Trivy finding for ingress open to the internet (`AVD-AWS-0107`) is
+  still suppressed in `main.tf`, but only for the HTTP rule, which is a
+  public web server by design. Suppressions in `main.tf` carry a reason and
+  an expiry date (`:exp:`), so after that date the finding comes back and CI
+  fails until someone renews or removes them. A clean Trivy scan still does
+  not mean the security group is locked down.
 - **Egress is intentionally open** — the instance needs outbound access to
   install Docker and pull the image from GHCR on boot. Documented and
-  scanner-suppressed (`#trivy:ignore:AVD-AWS-0104`) rather than silently
-  ignored.
+  scanner-suppressed (`AVD-AWS-0104`, with an expiry date) rather than
+  silently ignored.
 - **The GHCR package is public**, so the instance can `docker pull` it
   with zero credentials. This is a deliberate trade-off for a demo project
   with no sensitive data in the image — in a real production setup, the
@@ -175,7 +187,8 @@ fewer AWS resource to manage, and the currently recommended approach.
   sensitive data and should never be committed.
 - `.terraform.lock.hcl` **is** committed intentionally, so the AWS provider
   version stays consistent across machines (same principle as a
-  `package-lock.json`).
+  `package-lock.json`). CI runs `terraform init -lockfile=readonly`, so the
+  lock file cannot change without a reviewed commit.
 - IAM access used to run this was a dedicated `terraform-user` with
   `AdministratorAccess`, not the AWS account's root user.
 - `app_api_key` is marked `sensitive = true` — Terraform hides it (and, as
@@ -186,10 +199,8 @@ fewer AWS resource to manage, and the currently recommended approach.
 
 - Replace the public-GHCR-package approach with an IAM instance role +
   scoped pull credentials, closer to a real production pattern
-- Add Dependabot to keep the pinned action SHAs current
 - An Application Load Balancer + ACM certificate instead of a bare HTTP
   instance, so the demo isn't served over plain HTTP
-- Restrict the default security group's SSH rule rather than defaulting
-  it open
+- Remove SSH and use SSM Session Manager instead
 - Replace the `AdministratorAccess` policy on `terraform-user` with a
   least-privilege policy scoped to the resources this config manages
