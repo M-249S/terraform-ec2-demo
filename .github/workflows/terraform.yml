@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [main]
 
+# The jobs only read the repository, so the workflow token gets read-only
+# access. Without this block it inherits the repository default, which can
+# include write access.
+permissions:
+  contents: read
+
 jobs:
   fmt-and-validate:
     name: Format & Validate
