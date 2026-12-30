@@ -16,6 +16,7 @@ DAST stage, added after this end-to-end run.)
 
 See [SECURITY.md](SECURITY.md) for the security controls, the known gaps, and
 what the CI scan does and does not cover.
+Changes to main go through a pull request with required CI checks.
 
 ## What this creates
 
@@ -204,3 +205,4 @@ current through CI and review instead of by hand.
 - Remove SSH and use SSM Session Manager instead
 - Replace the `AdministratorAccess` policy on `terraform-user` with a
   least-privilege policy scoped to the resources this config manages
+- 
